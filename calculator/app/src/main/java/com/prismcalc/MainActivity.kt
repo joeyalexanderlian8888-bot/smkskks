@@ -62,7 +62,7 @@ private class CalculatorView(context: Context) : View(context) {
     private var answer = 0.0
     private var memory = 0.0
     private var radians = false
-    private var scientific = false
+    private var functionPage = 0
     private var historyVisible = false
     private var justEvaluated = false
     private var themeIndex = 0
@@ -210,7 +210,8 @@ private class CalculatorView(context: Context) : View(context) {
     private fun drawChips(canvas: Canvas, x: Float, y: Float, widthValue: Float, heightValue: Float) {
         val gap = 5f
         val chipWidth = (widthValue - gap * 4f) / 5f
-        val labels = listOf(if (radians) "RAD" else "DEG", if (scientific) "SCI" else "STD", "M+", "MR", "HIST")
+        val pageLabel = listOf("STD", "INV", "HYP", "MORE")[functionPage]
+        val labels = listOf(if (radians) "RAD" else "DEG", pageLabel, "M+", "MR", "HIST")
         val actions = listOf("chip:angle", "chip:sci", "chip:memadd", "chip:memrecall", "chip:history")
         for (i in labels.indices) {
             val left = x + i * (chipWidth + gap)
@@ -235,16 +236,15 @@ private class CalculatorView(context: Context) : View(context) {
     }
 
     private fun drawKeyGrid(canvas: Canvas, x: Float, y: Float, keyWidth: Float, keyHeight: Float, gap: Float) {
-        val rows = if (scientific) listOf(
+        val functionRow = when (functionPage) {
+            1 -> listOf("asin", "acos", "atan", "exp", "e")
+            2 -> listOf("sinh", "cosh", "tanh", "cbrt", "!")
+            3 -> listOf("floor", "ceil", "round", "abs", "%")
+            else -> listOf("sin", "cos", "tan", "ln", "log")
+        }
+        val rows = listOf(
             listOf("AC", "DEL", "(", ")", "÷"),
-            listOf("asin", "acos", "atan", "exp", "e"),
-            listOf("7", "8", "9", "×", "√"),
-            listOf("4", "5", "6", "−", "xʸ"),
-            listOf("1", "2", "3", "+", "π"),
-            listOf("±", "0", ".", "Ans", "=")
-        ) else listOf(
-            listOf("AC", "DEL", "(", ")", "÷"),
-            listOf("sin", "cos", "tan", "ln", "log"),
+            functionRow,
             listOf("7", "8", "9", "×", "√"),
             listOf("4", "5", "6", "−", "xʸ"),
             listOf("1", "2", "3", "+", "π"),
@@ -265,7 +265,7 @@ private class CalculatorView(context: Context) : View(context) {
     private fun drawKey(canvas: Canvas, rect: RectF, label: String) {
         val isEquals = label == "="
         val isUtility = label == "AC" || label == "DEL"
-        val isFunction = label in listOf("sin", "cos", "tan", "ln", "log", "asin", "acos", "atan", "exp", "e", "(", ")", "√", "π", "Ans", "xʸ", "±")
+        val isFunction = label in listOf("sin", "cos", "tan", "ln", "log", "asin", "acos", "atan", "exp", "e", "sinh", "cosh", "tanh", "cbrt", "floor", "ceil", "round", "abs", "!", "%", "(", ")", "√", "π", "Ans", "xʸ", "±")
         val fillColor = when {
             isEquals -> withAlpha(accent, 245)
             isUtility -> Color.rgb(48, 29, 48)
@@ -393,7 +393,7 @@ private class CalculatorView(context: Context) : View(context) {
         when {
             action.startsWith("key:") -> handleKey(action.removePrefix("key:"))
             action == "chip:angle" -> radians = !radians
-            action == "chip:sci" -> scientific = !scientific
+            action == "chip:sci" -> functionPage = (functionPage + 1) % 4
             action == "chip:memadd" -> {
                 memory += answer
                 showToast("Added to memory")
@@ -447,7 +447,7 @@ private class CalculatorView(context: Context) : View(context) {
             "xʸ" -> insert("^")
             "π" -> insert("pi")
             "Ans" -> insert("ans")
-            "sin", "cos", "tan", "ln", "log", "asin", "acos", "atan", "exp" -> insert(key + "(")
+            "sin", "cos", "tan", "ln", "log", "asin", "acos", "atan", "exp", "sinh", "cosh", "tanh", "cbrt", "floor", "ceil", "round", "abs" -> insert(key + "(")
             else -> insert(when (key) {
                 "×" -> "*"
                 "÷" -> "/"
