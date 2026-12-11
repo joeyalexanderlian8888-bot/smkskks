@@ -47,3 +47,10 @@ The workflow fails if the APK or required signing secrets are missing. It does n
 - A valid APK signature does not guarantee compatibility, offline functionality, or acceptance by TheoTown's integrity checks.
 - This workflow is a build/signing utility only. It does not bypass app integrity checks, purchase verification, or anti-cheat systems.
 - GitHub Actions artifact retention is 14 days by default in this workflow.
+
+
+## Premium Android Calculator
+
+The native Android project is in [calculator/](calculator/). It includes a custom neon interface, responsive portrait/landscape layouts, scientific expression parsing, DEG/RAD, function pages, memory, history, copy-result, and haptic feedback. The app does not request network access and has no ads or paid runtime dependencies.
+
+The **Build and Sign Calculator** workflow builds the release APK, aligns it, signs it using the repository's existing private keystore secrets, verifies the APK signature, and publishes a `Calculator-signed` artifact. The private keystore is not committed to this public repository. The same four secrets documented above are required.
