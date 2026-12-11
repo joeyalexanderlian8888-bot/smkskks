@@ -1,0 +1,89 @@
+name: Android APK Signer
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_path:
+        description: "Path to the unsigned APK committed to the repository"
+        required: true
+        default: "input/TheoTown-DSA-Ultra-Control-V6-OFFLINE.apk"
+      artifact_name:
+        description: "Name for the signed APK artifact"
+        required: true
+        default: "theotown-dsa-offline-signed"
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: Align, sign and verify APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: sdkmanager "build-tools;35.0.0"
+
+      - name: Validate input and signing secrets
+        env:
+          APK_PATH: ${{ inputs.apk_path }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -f "$APK_PATH" || { echo "::error::APK not found: $APK_PATH"; exit 1; }
+          test -n "$SIGNING_KEYSTORE_BASE64" || { echo "::error::Missing SIGNING_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$SIGNING_KEY_ALIAS" || { echo "::error::Missing SIGNING_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$SIGNING_KEY_PASSWORD" || { echo "::error::Missing SIGNING_KEY_PASSWORD repository secret"; exit 1; }
+          test -n "$SIGNING_STORE_PASSWORD" || { echo "::error::Missing SIGNING_STORE_PASSWORD repository secret"; exit 1; }
+          mkdir -p build
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > build/release-keystore.jks
+          cp "$APK_PATH" build/input.apk
+
+      - name: Align APK
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 build/input.apk build/aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -p 4 build/aligned.apk
+
+      - name: Sign with APK Signature Scheme v2 and v3
+        env:
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks build/release-keystore.jks \
+            --ks-key-alias "$SIGNING_KEY_ALIAS" \
+            --ks-pass env:SIGNING_STORE_PASSWORD \
+            --key-pass env:SIGNING_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out build/app-signed.apk build/aligned.apk
+
+      - name: Verify signatures and archive
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs build/app-signed.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -p 4 build/app-signed.apk
+          unzip -t build/app-signed.apk
+          sha256sum build/app-signed.apk | tee build/SHA256SUMS.txt
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: |
+            build/app-signed.apk
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
