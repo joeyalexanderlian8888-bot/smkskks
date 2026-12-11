@@ -15,10 +15,13 @@ jobs:
     name: Build, align, sign and verify
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Fetch source using SHA-256 Git format
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin refs/heads/main
+          git checkout --detach FETCH_HEAD
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
